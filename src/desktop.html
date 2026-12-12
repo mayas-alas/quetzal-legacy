@@ -6,42 +6,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GNX · Escritorio</title>
 <style>
-  :root { color-scheme: dark; --ink: #eef2ff; --dim: #abb8cc; --accent: #83ebcc; --line: #304258; }
+  /* Paleta y lenguaje visual de «GnX · Tu espacio», Quetzalcóatl. */
+  :root {
+    color-scheme: dark;
+    --background: #111113;
+    --surface: #222225;
+    --raised: #303034;
+    --line: #3d3d44;
+    --ink: #f7f7fb;
+    --muted: #aaa7b2;
+    --lime: #d0f59b;
+    --lime-ink: #253516;
+    --purple: #c4a8ff;
+    --orange: #ff8c3b;
+    --blue: #74b7ff;
+    font: 15px Inter, "Segoe UI", Arial, sans-serif;
+  }
+
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--ink); background: radial-gradient(ellipse at top, #183a47, #101725 67%); font: 15px system-ui, sans-serif; }
-  main { max-width: 1080px; margin: auto; padding: 28px 20px 48px; }
-  header, .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  header { justify-content: space-between; }
-  h1 { font-size: clamp(28px, 5vw, 52px); margin: 8px 0; }
-  h2 { font-size: 19px; margin: 0 0 12px; }
-  p { color: var(--dim); }
-  small, .label { color: var(--dim); }
-  .label { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; }
-  a, button { color: var(--accent); background: #172a34; border: 1px solid #38615f; border-radius: 9px; padding: 9px 12px; font: inherit; }
-  a { text-decoration: none; }
-  button:enabled { cursor: pointer; }
-  button:disabled { opacity: .5; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr)); gap: 16px; margin-top: 18px; }
-  section { min-width: 0; background: #121e2c; border: 1px solid var(--line); border-radius: 15px; padding: 18px; }
-  .topology { text-align: center; overflow-wrap: anywhere; }
-  .topology > strong { display: inline-block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
-  .nodes { display: flex; justify-content: center; gap: 10px; padding: 0; list-style: none; }
-  .nodes li { padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
-  [data-online="true"] { color: var(--accent); }
+  body { margin: 0; background: var(--background); color: var(--ink); }
+  main { width: min(100% - 40px, 1120px); margin-inline: auto; padding-block: 32px 48px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  .brand { flex: none; display: grid; place-items: center; width: 72px; aspect-ratio: 1; border-radius: 24px; background: var(--lime); color: var(--lime-ink); font-size: 44px; font-weight: 750; }
+  .wordmark { font-size: clamp(30px, 5vw, 38px); font-weight: 750; line-height: 1; }
+  .label, footer, small, section p { color: var(--muted); }
+  .label { display: block; margin-top: 6px; font-size: 13px; }
+  .overview { text-align: center; margin: clamp(32px, 6vw, 68px) auto 32px; }
+  h1 { font-size: clamp(30px, 6vw, 46px); margin: 0 0 16px; }
+  h2 { font-size: 21px; font-weight: 600; margin: 0 0 14px; }
+  a { color: var(--lime); }
+  :focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
+  .status { display: inline-flex; align-items: baseline; gap: 10px; max-width: min(100%, 640px); margin: 0; padding: 13px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; text-align: left; overflow-wrap: anywhere; }
+  .status::before { content: "✦"; color: var(--purple); }
+  .status[data-ready="true"]::before { color: var(--lime); }
+
+  .launchers { display: grid; grid-template-columns: repeat(4, minmax(0, 120px)); justify-content: center; gap: 18px; margin-bottom: 42px; text-align: center; }
+  .launcher { color: inherit; text-decoration: none; font-size: 14px; }
+  .tile { display: grid; place-items: center; width: 76px; aspect-ratio: 1; margin: 0 auto 10px; border-radius: 19px; background: var(--surface); transition: background .16s, transform .16s; }
+  .launcher:hover .tile { background: var(--raised); transform: translateY(-4px); }
+  .icon { display: grid; place-items: center; width: 45px; aspect-ratio: 1; border-radius: 14px; font-size: 23px; font-weight: 750; }
+  .icon.cluster { background: var(--lime); color: var(--lime-ink); }
+  .icon.nodes-icon { color: var(--blue); }
+  .icon.linux { color: var(--purple); }
+  .icon.pve { color: var(--orange); }
+
+  .widgets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .widget { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: clamp(16px, 3vw, 24px); scroll-margin-top: 16px; overflow-wrap: anywhere; }
+  .widget:target { border-color: var(--purple); }
+  .topology { text-align: center; }
+  .topology > strong, .nodes li { display: inline-block; padding: 8px 12px; background: var(--background); border: 1px solid var(--line); border-radius: 24px; }
+  .nodes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0; list-style: none; }
+  [data-online="true"] { color: var(--lime); }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 10px 5px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1320; padding: 12px; border-radius: 8px; min-height: 72px; max-height: 240px; overflow: auto; }
+  th { color: var(--muted); font-size: 13px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { color: var(--purple); background: var(--background); border: 1px solid var(--line); border-radius: 24px; padding: 8px 12px; font: inherit; }
+  button:enabled { cursor: pointer; }
+  button:enabled:hover { color: #19151f; background: var(--purple); }
+  button:disabled { opacity: .5; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background); color: var(--lime); padding: 14px; border-radius: 14px; min-height: 72px; max-height: 240px; overflow: auto; }
   #events { padding-inline-start: 22px; max-height: 250px; overflow: auto; }
   #events li { padding: 5px 0; }
+  #events li::marker { color: var(--purple); }
+  footer { margin-top: 36px; font-size: 13px; line-height: 1.6; }
+
+  @media (max-width: 700px) {
+    .widgets { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .brand { width: 58px; border-radius: 19px; font-size: 36px; }
+    .launchers { gap: 9px; }
+    .tile { width: min(100%, 58px); border-radius: 15px; }
+    .launcher { font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile { transition: none; }
+    .launcher:hover .tile { transform: none; }
+  }
 </style>
 <main>
   <header>
-    <div><span class="label">GNX / Escritorio</span><h1>Clúster en vivo</h1></div>
-    <a href="https://kernel.gnx" target="_blank" rel="noopener">Abrir Proxmox ↗</a>
+    <span class="brand" aria-hidden="true">G</span>
+    <div><div class="wordmark">GnX</div><span class="label">Escritorio Quetzal</span></div>
   </header>
-  <p id="summary" role="status">Consultando PVE…</p>
-  <div class="grid">
-    <section>
+  <div class="overview">
+    <h1>Clúster en vivo</h1>
+    <p id="summary" class="status" role="status">Consultando PVE…</p>
+  </div>
+  <nav class="launchers" aria-label="Accesos del escritorio">
+    <a class="launcher" href="#cluster-panel"><span class="tile" aria-hidden="true"><span class="icon cluster">◎</span></span>Topología</a>
+    <a class="launcher" href="#nodes-panel"><span class="tile" aria-hidden="true"><span class="icon nodes-icon">Ⅱ</span></span>Nodos</a>
+    <a class="launcher" href="#linux-panel"><span class="tile" aria-hidden="true"><span class="icon linux">›_</span></span>Sesión Linux</a>
+    <a class="launcher" href="https://kernel.gnx" target="_blank" rel="noopener"><span class="tile" aria-hidden="true"><span class="icon pve">X</span></span>Proxmox ↗</a>
+  </nav>
+  <div class="widgets">
+    <section class="widget" id="cluster-panel">
       <h2>Topología</h2>
       <div class="topology">
         <strong id="cluster">Sin lectura</strong>
@@ -50,14 +110,14 @@
       </div>
       <small id="checked"></small>
     </section>
-    <section>
+    <section class="widget" id="nodes-panel">
       <h2>Los nodos</h2>
       <table>
         <thead><tr><th>Nodo</th><th>Quórum</th><th>Miembros vistos</th></tr></thead>
         <tbody id="nodes"><tr><td colspan="3">Esperando lecturas</td></tr></tbody>
       </table>
     </section>
-    <section>
+    <section class="widget" id="linux-panel">
       <h2>Sesión Linux</h2>
       <p id="session" role="status">Arrancando unkernel en Wasmtime…</p>
       <div class="tools" id="guest">
@@ -67,12 +127,12 @@
       </div>
       <pre id="terminal" aria-live="polite"></pre>
     </section>
-    <section>
+    <section class="widget">
       <h2>Actividad reciente</h2>
       <ol id="events"></ol>
     </section>
   </div>
-  <p><small>Lecturas del laboratorio GNX y del invitado Wasmtime. Vista inspirada en <a href="https://tabernet.es/" rel="noopener">Tabernetes</a>.</small></p>
+  <footer>Lecturas del laboratorio GNX y del invitado Wasmtime. Diseño de <a href="https://github.com/mayas-alas/quetzalcoatl/blob/f06497f/config/web/index.html" rel="noopener">Quetzalcóatl</a> y vista de estado inspirada en <a href="https://tabernet.es/" rel="noopener">Tabernetes</a>.</footer>
 </main>
 <script>
   const byId = id => document.getElementById(id);
@@ -89,7 +149,9 @@
 
   function renderCluster(cluster, error, checkedAt) {
     byId("cluster").textContent = cluster?.cluster ?? "Sin lectura";
-    byId("summary").textContent = cluster
+    const summary = byId("summary");
+    summary.dataset.ready = Boolean(cluster?.ok);
+    summary.textContent = cluster
       ? (cluster.ok ? "Dos nodos · quórum confirmado desde ambos" : "Quórum de dos nodos sin confirmar")
       : (error || "Consultando PVE…");
     byId("checked").textContent = checkedAt ? `Última lectura: ${new Date(checkedAt * 1000).toLocaleTimeString()}` : "";
