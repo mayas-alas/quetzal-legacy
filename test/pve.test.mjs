@@ -11,7 +11,7 @@ test("la entrada web es pve-a, en 8006 y bajo kernel.gnx", () => {
   const ui = uiFor();
   assert.equal(ui.node, "pve-a");
   assert.equal(ui.port, 8006);
-  assert.equal(ui.url, "https://pve1.kernel.gnx");
+  assert.equal(ui.url, "https://kernel.gnx");
   assert.equal(ui.direct, "https://127.0.0.1:8006");
 });
 

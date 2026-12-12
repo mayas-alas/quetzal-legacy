@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const MIN_NODE_MAJOR = 24;
-const UI_HOST = "pve1.kernel.gnx";
+const UI_HOST = "kernel.gnx";
 
 async function docker(args) {
   try {

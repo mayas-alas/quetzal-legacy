@@ -13,7 +13,7 @@ const run = promisify(execFile);
 const composeFile = fileURLToPath(new URL("../lab/compose.yaml", import.meta.url));
 const seed = "pve-a";
 const peer = "pve-b";
-const UI_HOST = "pve1.kernel.gnx";
+const UI_HOST = "kernel.gnx";
 const UI_PORT = 8006;
 const enabled = value => value === true || value === 1;
 

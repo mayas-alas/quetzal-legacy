@@ -59,6 +59,27 @@ jobs:
           test -z "$(docker port "$b" 8006 || true)"
           code="$(curl -k -s -o /dev/null -w '%{http_code}' https://127.0.0.1:8006/)"
           test "$code" != "000"
+      - name: Smoke test the Rust desktop against the live lab
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --locked --release
+          target/release/gnx-desktop > "$RUNNER_TEMP/gnx-desktop.log" 2>&1 &
+          desktop=$!
+          trap 'kill "$desktop" 2>/dev/null || true; cat "$RUNNER_TEMP/gnx-desktop.log"' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:8787/api/status |
+              jq -e '.session.state == "ready" and .cluster.ok and
+                ([.cluster.nodes[] | select(.quorate and .members == 2) | .node] | sort)
+                == ["pve-a", "pve-b"]'; then
+              break
+            fi
+            if [[ "$attempt" == 60 ]]; then exit 1; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8787/ | grep -F 'GNX · Escritorio'
+          curl -fsS -H 'Content-Type: application/json' -d '"kernel"' \
+            http://127.0.0.1:8787/api/guest |
+            jq -e '.exit_code == 0 and (.stdout | startswith("Linux "))'
       - name: Inspect a failed lab
         if: failure()
         run: |

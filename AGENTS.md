@@ -10,7 +10,8 @@ conserva el producto anterior.
 
 El host de referencia es Linux x86-64 con Docker/Compose y `/dev/fuse`;
 Windows/macOS usan una VM Linux. Solo `pve-a` publica 8006; `pve-b` queda
-en la red interna. La entrada web sigue `https://{ui}.kernel.gnx`.
+en la red interna. `https://kernel.gnx` dirige al panel de PVE en 8006;
+`https://ui.kernel.gnx` es la interfaz propia de GNX.
 
 - Trabajar sobre el laboratorio de Compose dedicado. No adoptar nodos
   externos, forzar votos, ni eliminar volúmenes como parte de una prueba

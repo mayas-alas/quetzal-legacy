@@ -3,7 +3,23 @@
 
 # GNX
 
-**Un clúster Proxmox VE de dos nodos, creado y comprobado con `pvecm`.**
+**Un escritorio Rust con Linux en Wasmtime y un clúster Proxmox VE de dos
+nodos, comprobado con `pvecm`.**
+
+El escritorio muestra topología, quórum por nodo, actividad reciente y una
+consola de diagnóstico del invitado Linux. La plantilla de ejecución es
+[`unkernel-rs`](https://github.com/NJannasch/unkernel-rs#deep-dives) y la vista
+de estado está inspirada en [Tabernetes](https://tabernet.es/).
+
+```sh
+cargo run --locked --release
+```
+
+Desde la raíz del repositorio, con Rust 1.95 o posterior. Abre
+`http://127.0.0.1:8787` para el escritorio. El invitado arranca aun cuando el
+laboratorio PVE no está disponible; para mostrar sus datos en vivo, prepara
+el clúster con los comandos de abajo. La rutina de PVE usa la CLI GNX actual
+en Node, que ejecuta las herramientas nativas en ambos nodos.
 
 GNX levanta el laboratorio con la imagen `tailnet-proxmox` y deja que PVE
 haga su trabajo. `host check` verifica el host; `create` deja la semilla
@@ -35,11 +51,10 @@ Dos nodos · quorum desde ambos · 13 pruebas · ~1m30s en CI.
 El laboratorio corre en un host Linux x86-64; es el primer setup y la
 pestaña es un cliente. La referencia es Ubuntu 24.04 con Docker Engine,
 Compose v2, `/dev/fuse` y Node 24 o posterior. En Windows o macOS hace falta
-una VM Linux: PVE no se ejecuta nativo. La entrada web sigue el patrón
-`https://{ui}.kernel.gnx`; el primer nodo usa `pve1`.
+una VM Linux: PVE no se ejecuta nativo en Windows o macOS.
 
 `node cli/gnx.mjs host check` verifica lo anterior y advierte si
-`pve1.kernel.gnx` no resuelve.
+`kernel.gnx` no resuelve.
 
 ## Comandos
 
@@ -89,13 +104,14 @@ El panel se sirve una sola vez, desde `pve-a`. El laboratorio publica 8006
 en `127.0.0.1:8006`; `pve-b` no publica nada: su `pveproxy` queda en la red
 interna y `pve-a` lo alcanza para gestionar ambos nodos. `pve-a` se conecta
 además a una red de entrada (`edge`), porque Docker no publica puertos de
-un contenedor que solo está en una red `internal`. La liga es
-`https://{ui}.kernel.gnx`; por defecto, `https://pve1.kernel.gnx`, que
-termina en el 8006 de `pve-a`. Sin ingress, el acceso directo es
-`https://pve1.kernel.gnx:8006` o `https://127.0.0.1:8006`.
+un contenedor que solo está en una red `internal`.
 
-El bind es loopback; para la tailnet se ajusta en Compose. Un ingress local
-con CA propia evita el aviso del navegador y no cambia el puerto real.
+- `https://kernel.gnx` redirige al panel `https://kernel.gnx:8006`.
+- `https://ui.kernel.gnx` sirve el escritorio GNX.
+
+El [smoke test de Rust y la configuración HTTPS](docs/propuesta-rust-wasm.md)
+explican cómo levantar ambas entradas. Sin el punto de entrada local, PVE
+sigue disponible en `https://127.0.0.1:8006`.
 
 ## Verificación
 

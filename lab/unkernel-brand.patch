@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 GNX contributors
+# Branding overlay for unkernel-rs (MIT OR Apache-2.0); apply to its checkout.
+
+diff --git a/examples/catch_me_if_you_can.html b/examples/catch_me_if_you_can.html
+--- a/examples/catch_me_if_you_can.html
++++ b/examples/catch_me_if_you_can.html
+@@ -6 +6 @@
+-<title>unkernel-rs · Catch Me If You Can</title>
++<title>GNX · Linux en Wasmtime</title>
+@@ -257,2 +257,2 @@
+-      <span>unkernel-rs</span>
+-      <span class="tag">CATCH ME IF YOU CAN</span>
++      <span>GNX</span>
++      <span class="tag">LINUX · UNKERNEL-RS</span>

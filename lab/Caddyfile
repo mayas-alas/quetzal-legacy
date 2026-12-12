@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 GNX contributors
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://kernel.gnx {
+	bind {$GNX_BIND:127.0.0.1}
+	tls internal
+	redir https://kernel.gnx:8006{uri} 302
+}
+
+https://ui.kernel.gnx {
+	bind {$GNX_BIND:127.0.0.1}
+	tls internal
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}

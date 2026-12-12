@@ -18,8 +18,8 @@ integración con esos datos.
 
 | Paso | Entrega | Aceptación |
 | --- | --- | --- |
-| 0. Host | `gnx host check` verifica Linux x86-64, Docker, Compose y `/dev/fuse`; la preparación es manual | El check pasa y `pve1.kernel.gnx` resuelve al host |
-| 1. Semilla | `gnx cluster create` arranca `pve-a`, crea el clúster y publica 8006 | `https://pve1.kernel.gnx` responde con la huella anunciada |
+| 0. Host | `gnx host check` verifica Linux x86-64, Docker, Compose y `/dev/fuse`; la preparación es manual | El check pasa y `kernel.gnx` resuelve al host |
+| 1. Semilla | `gnx cluster create` arranca `pve-a`, crea el clúster y publica 8006 | `https://kernel.gnx:8006` responde con la huella de PVE |
 | 2. Unión | `gnx cluster join --invite` arranca `pve-b`, verifica la huella y lo une | Dos nodos; `gnx cluster quorum` sale 0 desde ambos |
 | 3. Vista | `gnx web` sirve una pestaña por nodo y lee el JSON real | Dos pestañas; cerrarlas no cambia el quórum |
 
@@ -32,7 +32,7 @@ El primer setup es el host, no la pestaña. Linux x86-64; Ubuntu 24.04 es la
 referencia. Docker Engine con Compose v2, `/dev/fuse` y, solo para
 invitados, `/dev/kvm`. La entrada web usa `https://{ui}.kernel.gnx`
 (`{ui}` es el nombre de la entrada web; el primer nodo usa `pve1`);
-`pve1.kernel.gnx` se resuelve a `127.0.0.1` o a la IP de la tailnet.
+`kernel.gnx` se resuelve al host que sirve la entrada de PVE.
 
 GNX no instala el sistema operativo: prepara un Linux existente. En
 Windows o macOS hace falta una VM Linux; PVE no se ejecuta nativo. Si el
@@ -62,8 +62,8 @@ Docker no publica puertos de un contenedor conectado solo a una red
 `internal`. El navegador habla solo con `pve-a`.
 
 La liga es `https://{ui}.kernel.gnx`; por defecto,
-`https://pve1.kernel.gnx`. El nombre termina en el 8006 de `pve-a`; sin
-ingress, el acceso directo es `https://pve1.kernel.gnx:8006`. El certificado
+`https://kernel.gnx`. Esa entrada redirige al 8006 de `pve-a`; sin
+ingress, el acceso directo es `https://127.0.0.1:8006`. El certificado
 es el de PVE; la vista muestra su huella. Un ingress local con CA propia
 evita el aviso del navegador; no cambia el puerto real ni la autoridad.
 
@@ -106,7 +106,7 @@ PVE reales. `cluster-manager` se sustituye por un adaptador al JSON de GNX.
 ## Aceptación
 
 1. `gnx host check` pasa en Ubuntu 24.04.
-2. `cluster create` deja `pve-a` y `https://pve1.kernel.gnx` responde.
+2. `cluster create` deja `pve-a` y el panel responde en 8006.
 3. `cluster join` deja `pve-b` y `cluster quorum` sale 0 desde ambos.
 4. Solo `pve-a` publica 8006; `pve-b` no tiene puerto en el host.
 5. `gnx web` muestra dos pestañas con datos reales; cerrarlas no altera
