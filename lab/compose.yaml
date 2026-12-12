@@ -13,6 +13,9 @@ x-node: &node
     NETWORK: "N"
     REQUIRE_KVM: "N"
     PASSWORD_HASH: "!"
+  # A service node returns after a daemon or host restart; `compose stop`
+  # still leaves it stopped on purpose.
+  restart: unless-stopped
   stop_grace_period: 60s
 
 services:
@@ -23,17 +26,28 @@ services:
       - "127.0.0.1:8006:8006"
     volumes:
       - a-cluster:/var/lib/pve-cluster
+      # The cluster key lives outside /etc/pve; keep it with the cluster data
+      # so a recreated node still starts Corosync.
+      - a-corosync:/etc/corosync
+    # Docker does not publish ports from a container that is only attached to
+    # an internal network, so the web entry uses its own bridge.
     networks:
       corosync:
         ipv4_address: 172.28.253.10
+        aliases:
+          - pve-a.corosync
+      edge:
   pve-b:
     <<: *node
     hostname: pve-b
     volumes:
       - b-cluster:/var/lib/pve-cluster
+      - b-corosync:/etc/corosync
     networks:
       corosync:
         ipv4_address: 172.28.253.11
+        aliases:
+          - pve-b.corosync
 
 networks:
   corosync:
@@ -41,7 +55,10 @@ networks:
     ipam:
       config:
         - subnet: 172.28.253.0/24
+  edge:
 
 volumes:
   a-cluster:
+  a-corosync:
   b-cluster:
+  b-corosync:

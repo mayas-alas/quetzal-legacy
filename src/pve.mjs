@@ -162,13 +162,29 @@ export async function clusterCreate(log = console.log) {
   log(`Laboratorio ${lab.id} (${lab.cluster})${created ? " creado" : ""}.`);
   await startNodes(project, [seed], log);
   const view = await waitForNode(project, seed);
-  const existing = Boolean(view.cluster);
+  let existing = Boolean(view.cluster);
   if (existing && view.cluster.name !== lab.cluster) {
     throw new Error(`El laboratorio ya contiene ${view.cluster.name}, no ${lab.cluster}.`);
   }
   if (!existing) {
+    const configured = await exec(project, seed, ["sh", "-ec", "test -f /etc/pve/corosync.conf && echo yes || echo no"]);
+    if (configured === "yes") {
+      // A persistent volume already holds a cluster: give Corosync time to
+      // expose it instead of running `pvecm create` over the configuration.
+      try {
+        await waitFor("Clúster existente de pve-a", async signal => {
+          const current = await statusOf(project, seed, signal);
+          return current.cluster?.name === lab.cluster;
+        }, 90_000);
+      } catch (error) {
+        throw new Error(`${error.message} El volumen ya tiene /etc/pve/corosync.conf, pero Corosync no arranca: revisa /etc/corosync/authkey o rehaz el laboratorio.`);
+      }
+      existing = true;
+    }
+  }
+  if (!existing) {
     log("Creando el clúster con pvecm…");
-    await exec(project, seed, ["pvecm", "create", lab.cluster, "--link0", await nodeAddress(project, seed, seed)], { timeout: 120_000 });
+    await exec(project, seed, ["pvecm", "create", lab.cluster, "--link0", await nodeAddress(project, seed, `${seed}.corosync`)], { timeout: 120_000 });
     await waitFor("Quorum inicial de pve-a", async signal => {
       const current = await statusOf(project, seed, signal);
       return current.cluster?.name === lab.cluster && enabled(current.cluster.quorate);

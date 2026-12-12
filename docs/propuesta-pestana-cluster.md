@@ -57,7 +57,9 @@ nodo queda después: la invitación ya lo permite, la orquestación actual no.
 
 Solo `pve-a` publica 8006, en `127.0.0.1` por defecto. `pve-b` no publica
 nada: su `pveproxy` queda en la red interna y `pve-a` lo alcanza para
-gestionar el clúster. El navegador habla solo con `pve-a`.
+gestionar el clúster. `pve-a` usa además una red de entrada (`edge`):
+Docker no publica puertos de un contenedor conectado solo a una red
+`internal`. El navegador habla solo con `pve-a`.
 
 La liga es `https://{ui}.kernel.gnx`; por defecto,
 `https://pve1.kernel.gnx`. El nombre termina en el 8006 de `pve-a`; sin

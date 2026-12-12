@@ -87,7 +87,9 @@ documento queda fuera de este corte.
 
 El panel se sirve una sola vez, desde `pve-a`. El laboratorio publica 8006
 en `127.0.0.1:8006`; `pve-b` no publica nada: su `pveproxy` queda en la red
-interna y `pve-a` lo alcanza para gestionar ambos nodos. La liga es
+interna y `pve-a` lo alcanza para gestionar ambos nodos. `pve-a` se conecta
+además a una red de entrada (`edge`), porque Docker no publica puertos de
+un contenedor que solo está en una red `internal`. La liga es
 `https://{ui}.kernel.gnx`; por defecto, `https://pve1.kernel.gnx`, que
 termina en el 8006 de `pve-a`. Sin ingress, el acceso directo es
 `https://pve1.kernel.gnx:8006` o `https://127.0.0.1:8006`.
