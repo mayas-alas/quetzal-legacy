@@ -23,6 +23,14 @@ pve-a ───── Corosync ───── pve-b
 
 Dos nodos · quorum desde ambos · 9 pruebas · ~1m30s en CI.
 
+## Host
+
+El laboratorio corre en un host Linux x86-64; es el primer setup y la
+pestaña es un cliente. La referencia es Ubuntu 24.04 con Docker Engine,
+Compose v2, `/dev/fuse` y Node 24 o posterior. En Windows o macOS hace falta
+una VM Linux: PVE no se ejecuta nativo. La entrada web sigue el patrón
+`https://{ui}.kernel.gnx`; el primer nodo usa `pve1`.
+
 ## Comandos
 
 | Comando | Qué hace |
@@ -35,9 +43,6 @@ Dos nodos · quorum desde ambos · 9 pruebas · ~1m30s en CI.
 | `cluster join --url URL --fingerprint PIN` | Igual, con el descriptor por HTTPS |
 | `cluster stop` | Detiene sin borrar volúmenes |
 | `cluster down` | Elimina contenedores y volúmenes de este laboratorio |
-
-Requiere Linux x86-64, Docker Engine con Compose v2, `/dev/fuse` y Node 24
-o posterior.
 
 ## Identidad e invitación
 
@@ -66,6 +71,18 @@ node cli/gnx.mjs cluster join --url https://pve-a.example.net/gnx/lab.json \
 `http://`, una huella distinta o un cuerpo demasiado grande. Servir ese
 documento queda fuera de este corte.
 
+## Una entrada 8006
+
+El panel se sirve una sola vez, desde `pve-a`. `pve-b` no publica su 8006:
+su `pveproxy` queda en la red interna y `pve-a` lo alcanza para gestionar
+ambos nodos. La liga es `https://{ui}.kernel.gnx`; por defecto,
+`https://pve1.kernel.gnx`, que termina en el 8006 de `pve-a`. Sin ingress,
+el acceso directo es `https://pve1.kernel.gnx:8006`.
+
+Hoy el laboratorio no publica ese puerto. El siguiente corte lo abre solo
+en `pve-a` y muestra la huella en la vista; un ingress local con CA propia
+es opcional y no cambia el puerto real.
+
 ## Verificación
 
 `node --test` cubre identidad, invitación, estado, espera acotada y TLS con
@@ -81,8 +98,13 @@ clúster real con dos miembros y `Quorate: Yes`, no un manifiesto.
 - No crea invitados, HA ni migraciones; no adopta nodos existentes.
 - Corosync es la autoridad del quorum. Kubernetes y las pestañas, cuando
   lleguen, solo presentan ese estado.
+- La pestaña es la consola de un nodo; el nodo es el contenedor. Cerrar la
+  pestaña no cambia el quórum.
+- El objetivo son dos nodos. Con uno no hay quorum; no se añade un tercero
+  para la demo.
 
-La pestaña «Nuevo clúster» está propuesta, no implementada:
+La pestaña «Nuevo clúster» está propuesta, no implementada. El camino
+**host → semilla → unión → vista** está en
 [`docs/propuesta-pestana-cluster.md`](docs/propuesta-pestana-cluster.md).
 
 ## Licencia

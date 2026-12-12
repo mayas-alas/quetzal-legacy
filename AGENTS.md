@@ -8,6 +8,10 @@ membresía y quorum verificados mediante las herramientas nativas de PVE.
 La [rama de archivo](https://github.com/mayas-alas/quetzal/tree/legacy-gnx-preview)
 conserva el producto anterior.
 
+El host de referencia es Linux x86-64 con Docker/Compose y `/dev/fuse`;
+Windows/macOS usan una VM Linux. Solo `pve-a` publica 8006; `pve-b` queda
+en la red interna. La entrada web sigue `https://{ui}.kernel.gnx`.
+
 - Trabajar sobre el laboratorio de Compose dedicado. No adoptar nodos
   externos, forzar votos, ni eliminar volúmenes como parte de una prueba
   fuera del CI del laboratorio.
@@ -18,7 +22,9 @@ conserva el producto anterior.
   invitación pertenece a esa identidad y lleva la huella que debe coincidir.
 - No relajar la verificación de la huella TLS en `src/trust.mjs` ni unir
   nodos con `pvecm` sin comprobar antes el certificado desde el nodo que se
-  une. Un nodo de pestaña no es miembro de Corosync.
+  une. Una pestaña es consola y no vota: el contenedor que muestra es el
+  miembro de Corosync. El objetivo son dos nodos; no añadir un tercero para
+  la demo.
 - Reutilizar código de Tabernetes solo si resuelve un paso del MVP.
   Conservar el aviso y la licencia de las partes adaptadas. `upstream/` no
   se edita: se reemplaza por una revisión nueva y se anota en
