@@ -4,7 +4,7 @@ name: PVE lab
 
 on:
   push:
-    branches: [main, mvp/pve]
+    branches: [main, mvp/pve, feature/tab-workers]
   workflow_dispatch:
 
 permissions:
@@ -35,22 +35,26 @@ jobs:
         run: |
           node cli/gnx.mjs cluster up
           node cli/gnx.mjs cluster up
-          node cli/gnx.mjs cluster status
-      - name: Verify quorum with the native CLI on both nodes
+          node cli/gnx.mjs cluster invite > invite.txt
+          grep -Eq '^gnx1\.[A-Za-z0-9_-]+$' invite.txt
+      - name: Verify quorum through the GNX CLI
         run: |
-          for node in pve-a pve-b; do
-            docker compose -f lab/compose.yaml exec -T "$node" pvecm status | tee "$node-status.txt"
-            grep -Eq '^Quorate:[[:space:]]+Yes[[:space:]]*$' "$node-status.txt"
-            docker compose -f lab/compose.yaml exec -T "$node" pvecm nodes
-          done
+          node cli/gnx.mjs cluster status
+          node cli/gnx.mjs cluster quorum
+      - name: Verify the invitation against the joined node
+        run: node cli/gnx.mjs cluster join --invite "$(cat invite.txt)"
       - name: Inspect a failed lab
         if: failure()
         run: |
-          docker compose -f lab/compose.yaml ps -a
-          docker compose -f lab/compose.yaml logs --tail 100
+          if [[ ! -f .gnx/lab.json ]]; then exit 0; fi
+          project="gnx-$(node -p 'JSON.parse(require("fs").readFileSync(".gnx/lab.json","utf8")).id.slice(0,8)')"
+          docker compose --project-name "$project" -f lab/compose.yaml ps -a
+          docker compose --project-name "$project" -f lab/compose.yaml logs --tail 100
           for node in pve-a pve-b; do
-            docker compose -f lab/compose.yaml exec -T "$node" journalctl -u corosync -u pve-cluster -n 60 --no-pager || true
+            docker compose --project-name "$project" -f lab/compose.yaml exec -T "$node" \
+              journalctl -u corosync -u pve-cluster -n 60 --no-pager || true
           done
       - name: Remove the ephemeral runner's lab
         if: always()
-        run: docker compose -f lab/compose.yaml down --volumes
+        run: |
+          if [[ -f .gnx/lab.json ]]; then node cli/gnx.mjs cluster down; fi
