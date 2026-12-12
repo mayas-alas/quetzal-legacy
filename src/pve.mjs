@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+﻿// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 GNX contributors
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -6,16 +6,22 @@ import { isIPv4 } from "node:net";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { waitUntil } from "../third_party/tabernetes/wait.mjs";
+import { assertDescriptor, decodeInvite, descriptorFor, encodeInvite, ensureLab, readLab } from "./lab.mjs";
+import { fetchPinned, normalizeFingerprint } from "./trust.mjs";
 
 const run = promisify(execFile);
 const composeFile = fileURLToPath(new URL("../lab/compose.yaml", import.meta.url));
 const seed = "pve-a";
 const peer = "pve-b";
-const nodes = [seed, peer];
-const cluster = "gnx-lab";
+const enabled = value => value === true || value === 1;
 
-async function compose(args, { input, timeout = 30_000, signal } = {}) {
-  const cmd = run("docker", ["compose", "-f", composeFile, ...args], {
+// The Docker project and the PVE cluster both derive from the lab id, so a
+// second checkout with the same invite lands in the same cluster instead of
+// starting a new one.
+export const projectFor = lab => `gnx-${lab.id.slice(0, 8)}`;
+
+async function compose(project, args, { input, timeout = 30_000, signal } = {}) {
+  const cmd = run("docker", ["compose", "--project-name", project, "-f", composeFile, ...args], {
     encoding: "utf8",
     timeout,
     signal,
@@ -30,8 +36,7 @@ async function compose(args, { input, timeout = 30_000, signal } = {}) {
   }
 }
 
-const exec = (node, args, options) => compose(["exec", "-T", node, ...args], options);
-const enabled = value => value === true || value === 1;
+const exec = (project, node, args, options) => compose(project, ["exec", "-T", node, ...args], options);
 
 export function clusterView(rows) {
   if (!Array.isArray(rows)) throw new Error("Respuesta inesperada de pvesh /cluster/status.");
@@ -41,14 +46,14 @@ export function clusterView(rows) {
   };
 }
 
-export function clusterIsReady(view) {
+export function clusterIsReady(view, { cluster, nodes }) {
   return view.cluster?.name === cluster && enabled(view.cluster.quorate)
     && view.members.length === nodes.length
     && nodes.every(name => view.members.some(node => node.name === name && enabled(node.online)));
 }
 
-async function statusOf(node, signal) {
-  const json = await exec(node, ["pvesh", "get", "/cluster/status", "--output-format", "json"], { signal });
+async function statusOf(project, node, signal) {
+  const json = await exec(project, node, ["pvesh", "get", "/cluster/status", "--output-format", "json"], { signal });
   return clusterView(JSON.parse(json));
 }
 
@@ -66,71 +71,180 @@ async function waitFor(step, check, timeout) {
   return result;
 }
 
-async function nodeAddress(node) {
-  const entry = await exec(node, ["getent", "ahostsv4", node]);
+async function nodeAddress(project, node, host) {
+  const entry = await exec(project, node, ["getent", "ahostsv4", host]);
   const address = entry.split(/\s+/)[0];
-  if (!isIPv4(address)) throw new Error(`No se resolvió la IPv4 de ${node}.`);
+  if (!isIPv4(address)) throw new Error(`No se resolvió la IPv4 de ${host} desde ${node}.`);
   return address;
 }
 
-async function join() {
-  const [seedIP, peerIP, fingerprint] = await Promise.all([
-    nodeAddress(seed),
-    nodeAddress(peer),
-    exec(seed, ["sh", "-ec", "openssl s_client -connect 127.0.0.1:8006 </dev/null 2>/dev/null | openssl x509 -noout -sha256 -fingerprint"]),
-  ]);
-  const pin = fingerprint.match(/=((?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i)?.[1];
-  if (!pin) throw new Error("No se pudo leer la huella SHA-256 del certificado de pve-a.");
+// Read the certificate the joining node will actually see, not the one the
+// host sees: the pin must bind the address used by pvecm.
+async function certificatePin(project, node, host) {
+  const out = await exec(project, node, ["sh", "-ec",
+    `openssl s_client -connect ${host}:8006 </dev/null 2>/dev/null | openssl x509 -noout -sha256 -fingerprint`]);
+  const hex = out.match(/=((?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i)?.[1];
+  if (!hex) throw new Error(`No se pudo leer la huella del certificado de ${host} desde ${node}.`);
+  return normalizeFingerprint(hex);
+}
 
-  // The isolated seed gets an ephemeral password for the native PVE join.
-  // Send it only over stdin and lock password login again when pvecm returns.
-  const password = randomBytes(32).toString("hex");
-  await exec(seed, ["chpasswd"], { input: `root:${password}\n` });
+async function services(project) {
+  return (await compose(project, ["config", "--services"])).split(/\s+/).filter(Boolean);
+}
+
+async function context() {
+  const lab = await readLab();
+  if (!lab) throw new Error("No hay laboratorio. Ejecuta `gnx cluster up` primero.");
+  return { lab, project: projectFor(lab) };
+}
+
+async function joinWith(project, descriptor, { node, password, log }) {
+  const address = await nodeAddress(project, node, descriptor.seed);
+  const pin = await certificatePin(project, node, descriptor.seed);
+  if (pin !== descriptor.fingerprint) {
+    throw new Error(`La huella de ${descriptor.seed} no coincide con la invitación; no se une.`);
+  }
+  const view = await statusOf(project, node);
+  if (view.cluster?.name === descriptor.cluster) {
+    log?.(`${node} ya pertenece a ${descriptor.cluster}; la huella coincide.`);
+    return;
+  }
+  if (view.cluster) throw new Error(`${node} ya está en ${view.cluster}, no en ${descriptor.cluster}.`);
+  let secret = password;
+  let ephemeral = false;
+  if (!secret) {
+    // An isolated seed gets a throwaway password for the native join, sent
+    // only over stdin and locked again as soon as pvecm returns.
+    if (!(await services(project)).includes(descriptor.seed)) {
+      throw new Error(`Falta la contraseña de root de ${descriptor.seed}: pásala con --password-stdin.`);
+    }
+    secret = randomBytes(32).toString("hex");
+    await exec(project, descriptor.seed, ["chpasswd"], { input: `root:${secret}\n` });
+    ephemeral = true;
+  }
   try {
-    await exec(peer, ["pvecm", "add", seedIP, "--link0", peerIP, "--fingerprint", pin], {
-      input: `${password}\n`,
-      timeout: 180_000,
-    });
+    log?.(`Uniendo ${node} a ${descriptor.cluster} con pvecm…`);
+    await exec(project, node, ["pvecm", "add", address, "--link0", await nodeAddress(project, node, node),
+      "--fingerprint", pin], { input: `${secret}\n`, timeout: 180_000 });
   } finally {
-    await exec(seed, ["passwd", "-l", "root"]);
+    if (ephemeral) await exec(project, descriptor.seed, ["passwd", "-l", "root"]);
   }
 }
 
 export async function clusterUp(log) {
+  const { lab, created } = await ensureLab();
+  const project = projectFor(lab);
+  log(`Laboratorio ${lab.id} (${lab.cluster})${created ? " creado" : ""}.`);
   log("Arrancando pve-a y pve-b desde la imagen fijada…");
-  await compose(["up", "-d", "--no-recreate"], { timeout: 600_000 });
-  const [first, second] = await waitFor("Arranque de PVE", async signal => Promise.all(nodes.map(async node => {
-    await exec(node, ["sh", "-ec", "systemctl is-active --quiet pve-cluster; systemctl is-active --quiet pveproxy; systemctl is-active --quiet pvedaemon"], { signal });
-    return statusOf(node, signal);
+  await compose(project, ["up", "-d", "--no-recreate"], { timeout: 600_000 });
+  const [first, second] = await waitFor("Arranque de PVE", async signal => Promise.all(lab.nodes.map(async node => {
+    await exec(project, node, ["sh", "-ec", "systemctl is-active --quiet pve-cluster; systemctl is-active --quiet pveproxy; systemctl is-active --quiet pvedaemon"], { signal });
+    return statusOf(project, node, signal);
   })), 200_000);
 
-  if ([first, second].some(view => view.cluster && view.cluster.name !== cluster)
+  if ([first, second].some(view => view.cluster && view.cluster.name !== lab.cluster)
       || (second.cluster && !first.cluster)
       || (!second.cluster && first.members.some(node => node.name === peer))) {
-    throw new Error("El laboratorio ya contiene una membresía distinta o parcial. GNX no la reemplaza.");
+    throw new Error(`El laboratorio ya contiene una membresía distinta o parcial; no es ${lab.cluster}.`);
   }
   if (!first.cluster) {
     log("Creando el clúster con pvecm…");
-    await exec(seed, ["pvecm", "create", cluster, "--link0", await nodeAddress(seed)], { timeout: 120_000 });
+    await exec(project, seed, ["pvecm", "create", lab.cluster, "--link0", await nodeAddress(project, seed, seed)], { timeout: 120_000 });
   }
   if (!second.cluster) {
     await waitFor("Quorum inicial de pve-a", async signal => {
-      const view = await statusOf(seed, signal);
-      return view.cluster?.name === cluster && enabled(view.cluster.quorate);
+      const view = await statusOf(project, seed, signal);
+      return view.cluster?.name === lab.cluster && enabled(view.cluster.quorate);
     }, 60_000);
-    log("Uniendo pve-b con pvecm…");
-    await join();
+    const descriptor = descriptorFor(lab, { seed, fingerprint: await certificatePin(project, seed, "127.0.0.1") });
+    await joinWith(project, descriptor, { node: peer, log });
   }
   await waitFor("Quorum visto desde ambos nodos", async signal => {
-    const views = await Promise.all(nodes.map(node => statusOf(node, signal)));
-    return views.every(clusterIsReady);
+    const views = await Promise.all(lab.nodes.map(node => statusOf(project, node, signal)));
+    return views.every(view => clusterIsReady(view, lab));
   }, 90_000);
-  log(`${cluster}: pve-a y pve-b en línea; ambos reportan quorum.`);
+  log(`${lab.cluster}: pve-a y pve-b en línea; ambos reportan quorum.`);
 }
 
 export async function clusterStatus() {
-  const views = await Promise.all(nodes.map(node => statusOf(node)));
-  return { ready: views.every(clusterIsReady), nodes: Object.fromEntries(nodes.map((node, i) => [node, views[i]])) };
+  const { lab, project } = await context();
+  const views = await Promise.all(lab.nodes.map(node => statusOf(project, node)));
+  return {
+    id: lab.id,
+    cluster: lab.cluster,
+    ready: views.every(view => clusterIsReady(view, lab)),
+    nodes: Object.fromEntries(lab.nodes.map((node, i) => [node, views[i]])),
+  };
 }
 
-export const clusterStop = () => compose(["stop"], { timeout: 150_000 });
+// The native CLI is the authority: quorum is read from `pvecm status` on every
+// node, and cross-checked against the API view for membership.
+export async function clusterQuorum() {
+  const { lab, project } = await context();
+  const rows = await Promise.all(lab.nodes.map(async node => {
+    const [text, view] = await Promise.all([
+      exec(project, node, ["pvecm", "status"]),
+      statusOf(project, node),
+    ]);
+    return {
+      node,
+      quorate: /^Quorate:\s+Yes\s*$/m.test(text),
+      members: Number(text.match(/^Nodes:\s+(\d+)\s*$/m)?.[1] ?? Number.NaN),
+      online: view.members.filter(member => enabled(member.online)).map(member => member.name),
+      cluster: view.cluster?.name ?? null,
+      ready: clusterIsReady(view, lab),
+    };
+  }));
+  return {
+    ok: rows.every(row => row.quorate && row.members === lab.nodes.length && row.ready),
+    id: lab.id,
+    cluster: lab.cluster,
+    nodes: rows,
+  };
+}
+
+export async function clusterInvite({ host, log } = {}) {
+  const { lab, project } = await context();
+  const descriptor = descriptorFor(lab, {
+    seed: host ?? seed,
+    fingerprint: await certificatePin(project, seed, "127.0.0.1"),
+  });
+  log?.(`Invitación para ${descriptor.cluster} (${descriptor.seed}).`);
+  return { descriptor, token: encodeInvite(descriptor) };
+}
+
+export async function clusterJoin({ invite, url, fingerprint, node = peer, password, log } = {}) {
+  const { lab, project } = await context();
+  if (!lab.nodes.includes(node)) throw new Error(`${node} no pertenece al laboratorio ${lab.cluster}.`);
+  let descriptor;
+  if (invite) {
+    descriptor = decodeInvite(invite);
+  } else if (url) {
+    if (!fingerprint) throw new Error("Para --url hace falta --fingerprint: el pin viaja fuera de banda.");
+    const document = await fetchPinned(url, fingerprint);
+    if (document.status !== 200) throw new Error(`El documento de arranque respondió ${document.status}.`);
+    descriptor = assertDescriptor(JSON.parse(document.body));
+  } else {
+    throw new Error("Falta --invite o --url.");
+  }
+  if (descriptor.id !== lab.id || descriptor.cluster !== lab.cluster) {
+    throw new Error(`La invitación pertenece a ${descriptor.cluster}, no a ${lab.cluster}.`);
+  }
+  await joinWith(project, descriptor, { node, password, log });
+  await waitFor("Quorum visto desde ambos nodos", async signal => {
+    const views = await Promise.all(lab.nodes.map(name => statusOf(project, name, signal)));
+    return views.every(view => clusterIsReady(view, lab));
+  }, 90_000);
+  log?.(`${lab.cluster}: ${lab.nodes.join(" y ")} en línea; ambos reportan quorum.`);
+  return descriptor;
+}
+
+export async function clusterStop() {
+  const { project } = await context();
+  return compose(project, ["stop"], { timeout: 150_000 });
+}
+
+export async function clusterDown() {
+  const { project } = await context();
+  return compose(project, ["down", "--volumes"], { timeout: 150_000 });
+}

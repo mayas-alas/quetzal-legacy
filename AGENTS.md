@@ -13,7 +13,15 @@ conserva el producto anterior.
   fuera del CI del laboratorio.
 - La revisión de imagen está fijada por digest. No anunciar una
   clusterización comprobada hasta verificar quorum desde ambos nodos.
+- La identidad en `.gnx/lab.json` es única y estable: no rotarla ni
+  reescribir el nombre del clúster para "arreglar" un laboratorio. Una
+  invitación pertenece a esa identidad y lleva la huella que debe coincidir.
+- No relajar la verificación de la huella TLS en `src/trust.mjs` ni unir
+  nodos con `pvecm` sin comprobar antes el certificado desde el nodo que se
+  une. Un nodo de pestaña no es miembro de Corosync.
 - Reutilizar código de Tabernetes solo si resuelve un paso del MVP.
-  Conservar el aviso y la licencia de las partes adaptadas.
+  Conservar el aviso y la licencia de las partes adaptadas. `upstream/` no
+  se edita: se reemplaza por una revisión nueva y se anota en
+  `third_party/tabernetes/PROVENANCE.md`.
 - Nuevos archivos: cabecera SPDX y copyright; GPL-2.0-or-later para GNX,
   MIT para el código adaptado de Tabernetes. Usar commits imperativos.

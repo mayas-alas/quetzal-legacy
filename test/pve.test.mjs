@@ -5,16 +5,18 @@ import test from "node:test";
 import { clusterIsReady, clusterView } from "../src/pve.mjs";
 import { waitUntil } from "../third_party/tabernetes/wait.mjs";
 
+const lab = { cluster: "gnx-abc123", nodes: ["pve-a", "pve-b"] };
+
 test("acepta solo los dos miembros en línea, con el nombre y quorum esperados", () => {
-  const cluster = { type: "cluster", name: "gnx-lab", quorate: 1 };
+  const cluster = { type: "cluster", name: lab.cluster, quorate: 1 };
   const seed = { type: "node", name: "pve-a", online: 1 };
   const peer = { type: "node", name: "pve-b", online: true };
-  assert.equal(clusterIsReady(clusterView([cluster, peer, seed])), true);
-  assert.equal(clusterIsReady(clusterView([seed])), false);
-  assert.equal(clusterIsReady(clusterView([cluster, seed, seed])), false);
-  assert.equal(clusterIsReady(clusterView([cluster, seed, { ...peer, online: 0 }])), false);
-  assert.equal(clusterIsReady(clusterView([{ ...cluster, quorate: 0 }, seed, peer])), false);
-  assert.equal(clusterIsReady(clusterView([{ ...cluster, name: "otro" }, seed, peer])), false);
+  assert.equal(clusterIsReady(clusterView([cluster, peer, seed]), lab), true);
+  assert.equal(clusterIsReady(clusterView([seed]), lab), false);
+  assert.equal(clusterIsReady(clusterView([cluster, seed, seed]), lab), false);
+  assert.equal(clusterIsReady(clusterView([cluster, seed, { ...peer, online: 0 }]), lab), false);
+  assert.equal(clusterIsReady(clusterView([{ ...cluster, quorate: 0 }, seed, peer]), lab), false);
+  assert.equal(clusterIsReady(clusterView([{ ...cluster, name: "otro" }, seed, peer]), lab), false);
 });
 
 test("la espera vuelve a consultar el estado y puede agotarse", async () => {
