@@ -6,9 +6,10 @@
 GNX levanta un clúster **Proxmox VE real** de dos nodos con la imagen
 [`tailnet-proxmox`](https://github.com/mayas-alas/tailnet-proxmox) y lo
 opera con las herramientas nativas de PVE. Un comando crea el laboratorio,
-otro comprueba quorum y una invitación permite unir un nodo nuevo sin fijar
-IP ni dominio: lleva la identidad del clúster y la huella SHA-256 del
-certificado, y el nodo que se une la verifica contra el certificado que ve.
+otro comprueba quorum y una invitación permite unir otro nodo del mismo
+laboratorio sin fijar IP ni dominio: lleva la identidad del clúster y la
+huella SHA-256 del certificado, y el nodo que se une la verifica contra el
+certificado que ve.
 
 No hay una simulación de PVE en el camino crítico: `pvecm` crea la
 membresía, Corosync calcula el quorum y `pvecm status` lo confirma en cada
