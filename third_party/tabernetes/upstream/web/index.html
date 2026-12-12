@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tabernetes: a Kubernetes cluster whose nodes are browser tabs</title>
+    <meta
+      name="description"
+      content="A Kubernetes cluster whose nodes are browser tabs. Open a page and your phone is a node."
+    />
+    <link rel="canonical" href="{{.PublicURL}}/" />
+
+    <!-- What a link to the site is shown as where it is pasted. The
+         picture has to be named by its whole address, which the agent
+         fills in from its settings. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="tabernetes" />
+    <meta property="og:title" content="A Kubernetes cluster whose nodes are browser tabs" />
+    <meta
+      property="og:description"
+      content="Open a page and your phone is a node. The scheduler sends it a pod, and the pod runs on a Linux kernel booted in the tab."
+    />
+    <meta property="og:url" content="{{.PublicURL}}/" />
+    <meta property="og:image" content="{{.PublicURL}}/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="tabernetes: a Kubernetes cluster whose nodes are browser tabs, beside a globe of dots with lines from phones to the cluster"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <meta name="theme-color" content="#070b16" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="picture.css" />
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <a class="name" href="/"><img src="mark.svg" alt="" /> tabernetes</a>
+
+        <!-- GitHub's mark, drawn in the page's own ink so that it
+             follows the light and the dark theme. -->
+        <a
+          class="source"
+          href="https://github.com/fzakaria/tabernetes"
+          aria-label="The source on GitHub"
+          title="The source on GitHub"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+        </a>
+      </header>
+
+      <!-- The invitation, beside the world. -->
+      <section class="hero">
+        <div class="pitch">
+          <h1>A Kubernetes cluster whose nodes are browser tabs</h1>
+          <p class="lede">
+            Open the page and your phone is a node. The scheduler sends it a pod, and the pod's
+            program runs on a Linux kernel booted in the tab. Close the tab and the node is gone,
+            and Kubernetes starts the pod on someone else's.
+          </p>
+          <div class="invite">
+            <img src="qr.png" alt="A QR code for the page that makes a browser a node" />
+            <div>
+              <p class="scan">
+                <b>Scan to become a node</b>, or use the browser you are reading this in.
+              </p>
+              <p><a class="button" href="join">Join the cluster</a></p>
+              <p class="small">
+                Joining downloads about 5 MB and runs a small Linux guest in the tab, on one core,
+                until you close the tab.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="world">
+          <canvas
+            id="globe"
+            aria-label="A globe with a dot for each node, roughly where the node is"
+          ></canvas>
+          <div class="picked" id="picked" hidden>
+            <button type="button" class="close" id="picked-close" aria-label="Close">×</button>
+            <div class="picked-name mono" id="picked-name"></div>
+            <dl id="picked-facts"></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- The numbers. -->
+      <section class="tiles" id="tiles">
+        <div class="tile">
+          <div class="number" id="tile-nodes">0</div>
+          <div class="label">nodes now</div>
+          <div class="sub" id="tile-nodes-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-pods">0</div>
+          <div class="label">pods running in tabs</div>
+          <div class="sub" id="tile-pods-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-countries">0</div>
+          <div class="label">countries</div>
+          <div class="sub" id="tile-countries-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-boot">-</div>
+          <div class="label">median boot</div>
+          <div class="sub" id="tile-boot-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-age">-</div>
+          <div class="label">cluster age</div>
+          <div class="sub" id="tile-age-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-lent">0</div>
+          <div class="label">hours of tabs lent</div>
+          <div class="sub" id="tile-lent-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-moved">0</div>
+          <div class="label">pods moved off a closed tab</div>
+          <div class="sub" id="tile-moved-sub"></div>
+        </div>
+        <div class="tile">
+          <div class="number" id="tile-carried">0</div>
+          <div class="label">carried between tabs and the machine</div>
+          <div class="sub" id="tile-carried-sub"></div>
+        </div>
+      </section>
+
+      <!-- Who is connected to what, and what just happened. The
+           picture of the cluster and the two charts are on the left,
+           and what a visitor can press and the lists are on the right:
+           the two sides come to about the same height, which is what
+           keeps either from ending long before the other. -->
+      <section class="pair wide-left">
+        <div class="stack">
+          <div class="panel">
+            <h2>Topology</h2>
+            <p class="small">
+              The control plane in the middle, a node for each tab, and each Service on the way to
+              the pods behind it. A node is filled when its pod is running. An orange dot is a
+              request you sent, on its way to the pod that answered, and a green one is a tile of
+              the picture on its way to the node that rendered it.
+            </p>
+            <svg
+              id="topology"
+              role="img"
+              aria-label="The cluster's nodes around its control plane"
+            ></svg>
+            <div class="legend" id="legend"></div>
+          </div>
+          <div class="panel">
+            <h2>Boot time</h2>
+            <p class="small">
+              How long a tab takes to start its pod: from the tab being handed the pod to the pod's
+              program running, which is the page loading, the kernel booting and the image being
+              mounted. The last <span id="boots-count">0</span> starts.
+            </p>
+            <div class="bars upright" id="boots"></div>
+            <ul class="ranks" id="boots-by-device"></ul>
+            <p class="empty" id="boots-empty">No pod has started yet.</p>
+          </div>
+          <div class="panel" id="asks-panel" hidden>
+            <h2>Request latency</h2>
+            <p class="small">
+              How long the cluster takes to answer: from the agent handing a request to the Service
+              to the answer being back from a pod in someone's tab, timed on the cluster's machine.
+              The last <span id="asks-count">0</span> requests, from every visitor, by the
+              milliseconds each took.
+            </p>
+            <div class="bars upright" id="asks"></div>
+            <ul class="ranks" id="asks-facts"></ul>
+            <p class="empty" id="asks-empty">No request has been answered yet.</p>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel" id="ask-panel" hidden>
+            <h2>Ask the cluster</h2>
+            <p class="small">
+              Send a request to a Service. One of the pods behind it answers, on whoever's phone
+              that is, and counts the visit in a Redis on someone else's.
+            </p>
+            <p><button class="button" id="ask">Send a request</button></p>
+            <ul class="feed" id="answers"></ul>
+          </div>
+          <div class="panel" id="picture-panel" hidden>
+            <h2>Render a picture</h2>
+            <p class="small">
+              Press the button and the cluster draws a Mandelbrot set. The picture is split into 64
+              tiles, and each node's pod computes its share in awk, on the Linux in its tab. Point
+              at a tile to see which device drew it.
+            </p>
+            <div class="picture">
+              <div class="picture-frame">
+                <canvas id="picture" aria-label="The picture the tabs rendered"></canvas>
+                <canvas id="picture-veil" aria-hidden="true"></canvas>
+              </div>
+              <div class="picture-side">
+                <p><button class="button" id="paint">Render a picture</button></p>
+                <p class="small" id="picture-rule" hidden>One picture at a time, for everyone.</p>
+                <p class="small" id="picture-caption"></p>
+                <p class="small" id="picture-pointed"></p>
+              </div>
+            </div>
+            <div class="legend" id="picture-devices"></div>
+          </div>
+          <div class="panel" id="services-panel" hidden>
+            <h2>Services</h2>
+            <p class="small">
+              The cluster's Services that have a pod on a tab behind them, read from the API server.
+            </p>
+            <ul class="feed" id="services"></ul>
+          </div>
+          <div class="panel">
+            <h2>Happening now</h2>
+            <ul class="feed" id="events"></ul>
+            <p class="empty" id="events-empty">Nothing yet. A tab that joins shows up here.</p>
+          </div>
+          <div class="panel">
+            <h2>The fleet</h2>
+            <p class="small">What the nodes are, by what their browsers say.</p>
+            <div class="bars" id="fleet"></div>
+            <ul class="ranks" id="records"></ul>
+          </div>
+        </div>
+      </section>
+
+      <h2>The nodes</h2>
+      <div class="scroll tall">
+        <table>
+          <thead>
+            <tr>
+              <th>Node</th>
+              <th>Device</th>
+              <th>Browser</th>
+              <th>Near</th>
+              <th>Pod</th>
+              <th>Boot</th>
+              <th>Carried</th>
+              <th>Age</th>
+            </tr>
+          </thead>
+          <tbody id="nodes"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="nodes-empty">No tab is a node right now. Yours can be the first.</p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>A tab joins.</b> The join page holds a socket open to an agent beside the API server,
+          and the agent registers a Node for the tab.
+        </li>
+        <li>
+          <b>The scheduler sends a pod.</b> The agent starts the pod's container with
+          <a href="https://github.com/fzakaria/tabc">tabc</a>, a container runtime whose containers
+          run in browser tabs.
+        </li>
+        <li>
+          <b>The tab boots Linux.</b> A kernel compiled to WebAssembly runs the pod's program on the
+          tab's CPU and memory. The pod's files and its address stay on the cluster's machine.
+        </li>
+      </ol>
+
+      <h2>A pod asks for a tab in one line</h2>
+      <div class="prose">
+        <p>
+          The control plane is an ordinary Kubernetes, and a pod is an ordinary pod. The marked line
+          is the only one that is new: the scheduler puts a pod that has it on a tab, and every
+          other pod on the cluster's own machine.
+        </p>
+        <pre class="yaml" data-mark="runtimeClassName">
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+spec:
+  runtimeClassName: tab
+  containers:
+    - name: hello
+      image: alpine
+      command: ["sh", "-c", "echo hello from $(uname -m) in a tab; sleep 3600"]</pre>
+      </div>
+
+      <footer class="foot">
+        <p>
+          Made with ❤️ by
+          <a href="https://fzakaria.com">Farid Zakaria</a>
+          ·
+          <a href="https://github.com/fzakaria/tabernetes/blob/main/LICENSE">MIT</a>
+          ·
+          <a href="https://github.com/fzakaria/tabernetes">GitHub</a>
+          ·
+          <a href="https://db-ip.com">IP Geolocation by DB-IP</a>
+        </p>
+        {{if .Build}}
+        <p><code>{{.Build}}</code></p>
+        {{end}}
+      </footer>
+    </main>
+    <script type="module" src="site.js"></script>
+    <script type="module" src="picture.js"></script>
+  </body>
+</html>
