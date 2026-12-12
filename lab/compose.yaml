@@ -19,6 +19,8 @@ services:
   pve-a:
     <<: *node
     hostname: pve-a
+    ports:
+      - "127.0.0.1:8006:8006"
     volumes:
       - a-cluster:/var/lib/pve-cluster
     networks:

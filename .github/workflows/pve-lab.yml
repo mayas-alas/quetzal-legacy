@@ -4,7 +4,8 @@ name: PVE lab
 
 on:
   push:
-    branches: [main, mvp/pve, feature/tab-workers]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,24 +26,39 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Validate CLI and Compose
+      - name: Validate CLI, host and Compose
         run: |
           node --test
           docker compose -f lab/compose.yaml config --quiet
           if [[ ! -c /dev/fuse ]]; then sudo modprobe fuse; fi
           test -c /dev/fuse
-      - name: Create the cluster once and verify that up is repeatable
+          node cli/gnx.mjs host check
+      - name: Create the seed and verify that create is repeatable
         run: |
-          node cli/gnx.mjs cluster up
-          node cli/gnx.mjs cluster up
+          node cli/gnx.mjs cluster create
+          node cli/gnx.mjs cluster create
           node cli/gnx.mjs cluster invite > invite.txt
           grep -Eq '^gnx1\.[A-Za-z0-9_-]+$' invite.txt
+      - name: Join the second node and verify that join is repeatable
+        run: |
+          node cli/gnx.mjs cluster join --invite "$(cat invite.txt)"
+          node cli/gnx.mjs cluster join --invite "$(cat invite.txt)"
+          node cli/gnx.mjs cluster up
       - name: Verify quorum through the GNX CLI
         run: |
           node cli/gnx.mjs cluster status
           node cli/gnx.mjs cluster quorum
-      - name: Verify the invitation against the joined node
-        run: node cli/gnx.mjs cluster join --invite "$(cat invite.txt)"
+      - name: Verify that only pve-a publishes 8006
+        run: |
+          project="gnx-$(node -p 'JSON.parse(require("fs").readFileSync(".gnx/lab.json","utf8")).id.slice(0,8)')"
+          a="$(docker compose --project-name "$project" -f lab/compose.yaml ps -q pve-a)"
+          b="$(docker compose --project-name "$project" -f lab/compose.yaml ps -q pve-b)"
+          test -n "$a"
+          test -n "$b"
+          test "$(docker port "$a" 8006)" = "127.0.0.1:8006"
+          test -z "$(docker port "$b" 8006 || true)"
+          code="$(curl -k -s -o /dev/null -w '%{http_code}' https://127.0.0.1:8006/)"
+          test "$code" != "000"
       - name: Inspect a failed lab
         if: failure()
         run: |

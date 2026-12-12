@@ -6,22 +6,29 @@
 **Un clúster Proxmox VE de dos nodos, creado y comprobado con `pvecm`.**
 
 GNX levanta el laboratorio con la imagen `tailnet-proxmox` y deja que PVE
-haga su trabajo. `up` pone `pve-a` y `pve-b` en línea; `quorum` lee
-`pvecm status` en cada uno y sale 0 solo si ambos confirman quorum. Una
-invitación con la huella del certificado permite que el segundo nodo se
-una sin fijar la IP de la semilla.
+haga su trabajo. `host check` verifica el host; `create` deja la semilla
+`pve-a` y publica 8006; `join` une `pve-b`; `quorum` lee `pvecm status` en
+cada uno y sale 0 solo si ambos confirman quorum. Una invitación con la
+huella del certificado permite que el segundo nodo se una sin fijar la IP
+de la semilla.
 
 ```sh
-node cli/gnx.mjs cluster up
+node cli/gnx.mjs host check
+node cli/gnx.mjs cluster create
+node cli/gnx.mjs cluster invite > invite.txt
+node cli/gnx.mjs cluster join --invite "$(cat invite.txt)"
 node cli/gnx.mjs cluster quorum
 ```
+
+`cluster up` hace `create` + `join` de una vez; el CI lo usa como atajo,
+no es un segundo camino.
 
 ```text
 pve-a ───── Corosync ───── pve-b
    └──── pvecm status en ambos ────┘
 ```
 
-Dos nodos · quorum desde ambos · 9 pruebas · ~1m30s en CI.
+Dos nodos · quorum desde ambos · 13 pruebas · ~1m30s en CI.
 
 ## Host
 
@@ -31,11 +38,16 @@ Compose v2, `/dev/fuse` y Node 24 o posterior. En Windows o macOS hace falta
 una VM Linux: PVE no se ejecuta nativo. La entrada web sigue el patrón
 `https://{ui}.kernel.gnx`; el primer nodo usa `pve1`.
 
+`node cli/gnx.mjs host check` verifica lo anterior y advierte si
+`pve1.kernel.gnx` no resuelve.
+
 ## Comandos
 
 | Comando | Qué hace |
 | --- | --- |
-| `cluster up` | Crea o retoma el laboratorio y su clúster |
+| `host check` | Verifica Linux, Docker, Compose y `/dev/fuse` |
+| `cluster create` | Crea la semilla `pve-a` y su clúster |
+| `cluster up` | Atajo de `create` + `join` para CI |
 | `cluster status` | Estado JSON de los dos nodos; sale 1 sin quorum |
 | `cluster quorum` | `pvecm status` en cada nodo; sale 1 sin quorum |
 | `cluster invite` | Emite una invitación `gnx1.…` |
@@ -73,23 +85,24 @@ documento queda fuera de este corte.
 
 ## Una entrada 8006
 
-El panel se sirve una sola vez, desde `pve-a`. `pve-b` no publica su 8006:
-su `pveproxy` queda en la red interna y `pve-a` lo alcanza para gestionar
-ambos nodos. La liga es `https://{ui}.kernel.gnx`; por defecto,
-`https://pve1.kernel.gnx`, que termina en el 8006 de `pve-a`. Sin ingress,
-el acceso directo es `https://pve1.kernel.gnx:8006`.
+El panel se sirve una sola vez, desde `pve-a`. El laboratorio publica 8006
+en `127.0.0.1:8006`; `pve-b` no publica nada: su `pveproxy` queda en la red
+interna y `pve-a` lo alcanza para gestionar ambos nodos. La liga es
+`https://{ui}.kernel.gnx`; por defecto, `https://pve1.kernel.gnx`, que
+termina en el 8006 de `pve-a`. Sin ingress, el acceso directo es
+`https://pve1.kernel.gnx:8006` o `https://127.0.0.1:8006`.
 
-Hoy el laboratorio no publica ese puerto. El siguiente corte lo abre solo
-en `pve-a` y muestra la huella en la vista; un ingress local con CA propia
-es opcional y no cambia el puerto real.
+El bind es loopback; para la tailnet se ajusta en Compose. Un ingress local
+con CA propia evita el aviso del navegador y no cambia el puerto real.
 
 ## Verificación
 
-`node --test` cubre identidad, invitación, estado, espera acotada y TLS con
-un certificado real. El workflow [`PVE lab`](.github/workflows/pve-lab.yml)
-crea el clúster, repite `up`, emite y valida una invitación, comprueba
-quorum desde ambos nodos y elimina solo su laboratorio. La aceptación es un
-clúster real con dos miembros y `Quorate: Yes`, no un manifiesto.
+`node --test` cubre identidad, invitación, estado, host, espera acotada y
+TLS con un certificado real. El workflow [`PVE lab`](.github/workflows/pve-lab.yml)
+crea la semilla, repite `create`, emite y valida una invitación, une
+`pve-b`, repite `join`, comprueba quorum desde ambos y verifica que solo
+`pve-a` publica 8006. La aceptación es un clúster real con dos miembros y
+`Quorate: Yes`, no un manifiesto.
 
 ## Límites
 

@@ -3,23 +3,22 @@
 
 # Pestaña «Nuevo clúster»
 
-**Propuesta · 12 de diciembre de 2026 · sin implementación**
+**Propuesta · 12 de diciembre de 2026 · pasos 0–2 implementados; vista pendiente**
 
 Una pestaña que muestra un nodo PVE real y abre el clúster en 8006. El
 nodo vive en un contenedor del host; la pestaña no ejecuta PVE ni vota.
 
 ## Qué hay y qué falta
 
-Hoy `cluster up` crea dos contenedores, `pvecm` los une, `quorum` lo
-comprueba desde ambos y la invitación lleva identidad y huella. El host se
-asume, el 8006 no se publica y no hay vista. El camino corrige esas tres
-cosas en ese orden.
+Hoy `cluster create` deja la semilla, `cluster join` une `pve-b`, `quorum`
+lo comprueba desde ambos y `pve-a` publica 8006. Falta la vista y su
+integración con esos datos.
 
 ## El camino
 
 | Paso | Entrega | Aceptación |
 | --- | --- | --- |
-| 0. Host | `gnx host check` verifica Linux x86-64, Docker, Compose y `/dev/fuse`; `gnx host prepare` prepara Ubuntu 24.04 | El check pasa y `pve1.kernel.gnx` resuelve al host |
+| 0. Host | `gnx host check` verifica Linux x86-64, Docker, Compose y `/dev/fuse`; la preparación es manual | El check pasa y `pve1.kernel.gnx` resuelve al host |
 | 1. Semilla | `gnx cluster create` arranca `pve-a`, crea el clúster y publica 8006 | `https://pve1.kernel.gnx` responde con la huella anunciada |
 | 2. Unión | `gnx cluster join --invite` arranca `pve-b`, verifica la huella y lo une | Dos nodos; `gnx cluster quorum` sale 0 desde ambos |
 | 3. Vista | `gnx web` sirve una pestaña por nodo y lee el JSON real | Dos pestañas; cerrarlas no cambia el quórum |
@@ -56,9 +55,9 @@ nodo queda después: la invitación ya lo permite, la orquestación actual no.
 
 ## Una sola entrada 8006
 
-Solo `pve-a` publica 8006, en `127.0.0.1` o en la tailnet. `pve-b` no
-publica nada: su `pveproxy` queda en la red interna y `pve-a` lo alcanza
-para gestionar el clúster. El navegador habla solo con `pve-a`.
+Solo `pve-a` publica 8006, en `127.0.0.1` por defecto. `pve-b` no publica
+nada: su `pveproxy` queda en la red interna y `pve-a` lo alcanza para
+gestionar el clúster. El navegador habla solo con `pve-a`.
 
 La liga es `https://{ui}.kernel.gnx`; por defecto,
 `https://pve1.kernel.gnx`. El nombre termina en el 8006 de `pve-a`; sin

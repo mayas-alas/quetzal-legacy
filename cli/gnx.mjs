@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 GNX contributors
 import {
-  clusterDown, clusterInvite, clusterJoin, clusterQuorum, clusterStatus, clusterStop, clusterUp,
+  clusterCreate, clusterDown, clusterInvite, clusterJoin, clusterQuorum, clusterStatus, clusterStop, clusterUp,
 } from "../src/pve.mjs";
+import { hostCheck } from "../src/host.mjs";
 
 const usage = `Uso:
-  gnx cluster up                    crea o retoma el laboratorio y su clúster
+  gnx host check                    verifica Linux, Docker, Compose y /dev/fuse
+  gnx cluster create                crea la semilla pve-a y su clúster
+  gnx cluster up                    atajo de create + join para CI
   gnx cluster status                estado JSON; sale 1 si no hay quorum
   gnx cluster quorum                pvecm status en cada nodo; sale 1 si falta quorum
   gnx cluster invite [--host H]     imprime una invitación para un nodo nuevo
@@ -43,11 +46,18 @@ const [group, action, ...rest] = process.argv.slice(2);
 try {
   if (!group || group === "--help") {
     console.log(usage);
+  } else if (group === "host") {
+    if (action !== "check") throw new Error(usage);
+    const report = await hostCheck();
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
   } else if (group !== "cluster") {
     throw new Error(usage);
   } else {
     const options = flags(rest);
-    if (action === "up") {
+    if (action === "create") {
+      await clusterCreate(console.log);
+    } else if (action === "up") {
       await clusterUp(console.log);
     } else if (action === "status") {
       const status = await clusterStatus();
