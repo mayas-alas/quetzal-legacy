@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright (C) 2026 GNX contributors */
+
+:root {
+  color-scheme: dark;
+  font: 15px system-ui, sans-serif;
+  background: #16151d;
+  color: #f5edf6;
+  --muted: #bbb0c2;
+  --accent: #f6cc81;
+  --line: #494050;
+  --panel: #23202a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 32px, 1120px); margin: auto; padding-block: 24px; }
+nav, .bar, footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+nav, .eyebrow, .brief, #metrics, footer span { color: var(--muted); }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 18px; margin-top: 34px; }
+h1, h2, .eyebrow { margin: 0; }
+h1 { font-size: clamp(36px, 8vw, 58px); line-height: 1.1; }
+h2 { font-size: 18px; }
+.eyebrow { font-size: 13px; }
+.brief { margin: 20px 0; }
+#phase { color: var(--accent); font-weight: 600; }
+.settings { margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.settings summary { cursor: pointer; }
+.options { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; align-items: center; }
+.options label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.options input { max-width: 100%; accent-color: var(--accent); }
+section { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+.bar, #metrics { padding: 12px 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button { background: #2f2837; border: 1px solid var(--line); border-radius: 12px; padding: 8px 13px; color: inherit; font: inherit; }
+button:enabled { cursor: pointer; }
+button:disabled { opacity: .55; }
+#start:enabled { background: var(--accent); color: #2b211f; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+#terminal { height: clamp(320px, 54vh, 620px); padding: 12px; background: #1a1b26; }
+.shortcuts { padding: 12px 16px 0; }
+#metrics { margin: 0; font-size: 13px; }
+footer { margin-top: 18px; }
+footer span { display: block; margin-top: 4px; }

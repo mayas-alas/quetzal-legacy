@@ -1,0 +1,56 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright (C) 2026 GNX contributors -->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vuelo · Quetzal</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./vuelo.css">
+</head>
+<body>
+  <main>
+    <nav aria-label="Quetzal"><a href="/">← Escritorio Quetzal</a><span>Vista previa 0.1</span></nav>
+    <header>
+      <img src="./mark.svg" width="64" height="64" alt="">
+      <div><p class="eyebrow">Linux en tu navegador</p><h1>Vuelo</h1></div>
+    </header>
+    <div class="brief">
+      <p>Tu sesión Debian, con consola y espacio persistente en este navegador.</p>
+      <p id="phase" role="status">Preparando la consola</p>
+    </div>
+    <details class="settings">
+      <summary>Opciones de sesión</summary>
+      <div class="options">
+        <label><input id="persist" type="checkbox" checked> Conservar /data</label>
+        <label><input id="kernel-log" type="checkbox"> Mostrar mensajes del kernel</label>
+        <label>Comando al arrancar <input id="startup" maxlength="400" placeholder="Opcional"></label>
+      </div>
+    </details>
+    <section aria-labelledby="console-title">
+      <div class="bar">
+        <h2 id="console-title">Consola</h2>
+        <div class="actions">
+          <button id="start" disabled>Arrancar</button>
+          <button id="restart" disabled>Reiniciar</button>
+          <button id="stop" disabled>Apagar</button>
+          <button id="clear" disabled>Limpiar consola</button>
+        </div>
+      </div>
+      <div id="terminal"></div>
+      <div class="actions shortcuts">
+        <button data-command="uname -a" disabled>Identificar kernel</button>
+        <button data-command="cat /etc/os-release" disabled>Ver Debian</button>
+        <button data-command="df -h /data" disabled>Ver disco</button>
+      </div>
+      <p id="metrics"></p>
+    </section>
+    <footer>
+      <div><strong>Disco de sesión</strong><span>Los datos de /data se guardan en este navegador.</span></div>
+      <button id="reset" disabled>Borrar disco local</button>
+    </footer>
+  </main>
+  <script type="module" src="./browser.js"></script>
+</body>
+</html>

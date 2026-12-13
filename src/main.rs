@@ -6,12 +6,14 @@ use std::{collections::VecDeque, sync::Arc, time::Duration};
 use axum::{
     Json, Router,
     extract::State,
-    http::StatusCode,
+    http::{HeaderName, HeaderValue, StatusCode},
+    middleware::{self, Next},
     response::Html,
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
 use tokio::{net::TcpListener, process::Command, sync::Mutex};
+use tower_http::services::ServeDir;
 use unkernel_rs::{ExecOptions, Vm, VmConfig};
 
 #[derive(Clone, Deserialize, PartialEq, Serialize)]
@@ -253,8 +255,27 @@ async fn main() -> std::io::Result<()> {
         .event("Arrancando Linux en Wasmtime");
     tokio::spawn(sample_cluster(app.clone()));
     tokio::spawn(start_guest(app.clone()));
+    let vuelo = Router::new()
+        .nest_service("/vuelo", ServeDir::new("web/dist"))
+        .layer(middleware::from_fn(
+            |request: axum::extract::Request, next: Next| async move {
+                let mut response = next.run(request).await;
+                for (header, value) in [
+                    ("cross-origin-opener-policy", "same-origin"),
+                    ("cross-origin-embedder-policy", "require-corp"),
+                    ("cross-origin-resource-policy", "same-origin"),
+                ] {
+                    response.headers_mut().insert(
+                        HeaderName::from_static(header),
+                        HeaderValue::from_static(value),
+                    );
+                }
+                response
+            },
+        ));
     let router = Router::new()
         .route("/", get(|| async { Html(include_str!("desktop.html")) }))
+        .merge(vuelo)
         .route(
             "/api/status",
             get(|State(app): State<App>| async move { Json(app.dashboard.lock().await.clone()) }),

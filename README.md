@@ -21,6 +21,22 @@ laboratorio PVE no está disponible; para mostrar sus datos en vivo, prepara
 el clúster con los comandos de abajo. La rutina de PVE usa la CLI GNX actual
 en Node, que ejecuta las herramientas nativas en ambos nodos.
 
+### Vuelo: Debian dentro de la pestaña
+
+Con Node 24.20 o posterior para preparar los recursos:
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm --prefix web ci
+npm --prefix web run build
+cargo run --locked --release
+```
+
+Abre [Vuelo](http://127.0.0.1:8787/vuelo/) en un navegador compatible con
+JSPI. La vista previa arranca sin red, con Ghostty y disco local. Consulta
+el [inventario de paridad](docs/vuelo-paridad.md) para el port a Rust de
+ambos extremos de Tailcat y la publicación opcional en Cloudflare.
+
 GNX levanta el laboratorio con la imagen `tailnet-proxmox` y deja que PVE
 haga su trabajo. `host check` verifica el host; `create` deja la semilla
 `pve-a` y publica 8006; `join` une `pve-b`; `quorum` lee `pvecm status` en

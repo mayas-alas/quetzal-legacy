@@ -3,3 +3,8 @@ node_modules/
 .opencode/
 .gnx/
 /target/
+/web/dist/
+/web/public/images/
+/web/public/runtime/
+/web/edge/build/
+/web/edge/.wrangler/

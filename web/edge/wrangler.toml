@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 GNX contributors
+
+name = "quetzal-vuelo"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "worker-build --release"
+
+[assets]
+directory = "../dist"
+binding = "STATIC"
+run_worker_first = true
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "quetzal-vuelo"
